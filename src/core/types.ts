@@ -86,22 +86,6 @@ export interface BeamSegment {
 
 export type GameStatus = 'playing' | 'won' | 'lost'
 
-export interface GameState {
-  level: Level
-  /** mutable copies of pieces (mirrors may be placed/removed) */
-  pieces: Piece[]
-  /** beam segments computed from current pieces */
-  beam: BeamSegment[]
-  /** ids of targets currently hit */
-  hitTargets: string[]
-  moves: number
-  status: GameStatus
-  /** undo stack of piece-state snapshots */
-  history: Piece[][]
-  /** replay/step-through cursor (index into history) */
-  replayIndex: number
-}
-
 export interface GameSnapshot {
   pieces: Piece[]
   moves: number

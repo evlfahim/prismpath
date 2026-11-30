@@ -1,0 +1,81 @@
+import { describe, it, expect } from 'vitest'
+import { createGame, rotatePiece, placeMirror, removeMirror, undo, redo, stepBack, stepForward, reset, isWon, getHint, currentPieces, canUndo, canRedo } from '../game'
+import { HANDCRAFTED_LEVELS } from '../levels'
+import { traceBeam } from '../raytrace'
+
+const level = HANDCRAFTED_LEVELS[0]
+
+describe('game transitions', () => {
+  it('creates initial state with one snapshot', () => {
+    const s = createGame(level)
+    expect(s.snapshots).toHaveLength(1)
+    expect(s.replayIndex).toBe(0)
+    expect(currentPieces(s)).toHaveLength(level.emitters.length + level.prisms.length + level.mirrors.length + level.targets.length)
+  })
+
+  it('rotate pushes a snapshot and undo restores', () => {
+    let s = createGame(level)
+    s = rotatePiece(s, 'm1', 90)
+    expect(s.snapshots).toHaveLength(2)
+    expect((currentPieces(s).find((p) => p.id === 'm1') as { rotation?: number } | undefined)?.rotation).toBe(90)
+    s = undo(s)
+    expect((currentPieces(s).find((p) => p.id === 'm1') as { rotation?: number } | undefined)?.rotation).toBe(45)
+    s = redo(s)
+    expect((currentPieces(s).find((p) => p.id === 'm1') as { rotation?: number } | undefined)?.rotation).toBe(90)
+  })
+
+  it('new move truncates redo future', () => {
+    let s = createGame(level)
+    s = rotatePiece(s, 'm1', 90)
+    s = rotatePiece(s, 'm1', 135)
+    s = undo(s)
+    s = rotatePiece(s, 'm1', 60)
+    expect(canRedo(s)).toBe(false)
+    expect((currentPieces(s).find((p) => p.id === 'm1') as { rotation?: number } | undefined)?.rotation).toBe(60)
+  })
+
+  it('place and remove mirror', () => {
+    let s = createGame(level)
+    s = placeMirror(s, { x: 100, y: 100 }, 'new-m')
+    expect(currentPieces(s).some((p) => p.id === 'new-m')).toBe(true)
+    s = removeMirror(s, 'new-m')
+    expect(currentPieces(s).some((p) => p.id === 'new-m')).toBe(false)
+  })
+
+  it('reset restores initial layout', () => {
+    let s = createGame(level)
+    s = rotatePiece(s, 'm1', 90)
+    s = rotatePiece(s, 'm1', 135)
+    s = reset(s)
+    expect(s.snapshots).toHaveLength(1)
+    expect((currentPieces(s).find((p) => p.id === 'm1') as { rotation?: number } | undefined)?.rotation).toBe(45)
+    expect(canUndo(s)).toBe(false)
+  })
+
+  it('isWon reflects beam hits', () => {
+    const s = createGame(level)
+    // initial level may or may not be won; just check consistency with traceBeam
+    const { hitTargets } = traceBeam(level, currentPieces(s))
+    const required = level.targets.filter((t) => t.required !== false)
+    expect(isWon(s)).toBe(required.every((t) => hitTargets.includes(t.id)))
+  })
+
+  it('getHint returns null when won or a hint otherwise', () => {
+    let s = createGame(level)
+    const hint = getHint(s)
+    const { hitTargets } = traceBeam(level, currentPieces(s))
+    const required = level.targets.filter((t) => t.required !== false)
+    const won = required.every((t) => hitTargets.includes(t.id))
+    if (won) expect(hint).toBeNull()
+    else expect(hint).not.toBeNull()
+  })
+
+  it('stepBack/stepForward mirror undo/redo', () => {
+    let s = createGame(level)
+    s = rotatePiece(s, 'm1', 90)
+    s = stepBack(s)
+    expect((currentPieces(s).find((p) => p.id === 'm1') as { rotation?: number } | undefined)?.rotation).toBe(45)
+    s = stepForward(s)
+    expect((currentPieces(s).find((p) => p.id === 'm1') as { rotation?: number } | undefined)?.rotation).toBe(90)
+  })
+})

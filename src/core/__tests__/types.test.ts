@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import type { Level, GameState, BeamSegment, Piece } from '../types'
+import type { Level, BeamSegment } from '../types'
+import type { GameState } from '../game'
 
 describe('core types', () => {
   it('accepts a well-formed level', () => {
@@ -16,7 +17,8 @@ describe('core types', () => {
 
   it('accepts a game state shape', () => {
     const seg: BeamSegment = { from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, dir: { x: 1, y: 0 }, bounces: 0, endReason: 'none' }
-    const state: GameState = { level: {} as Level, pieces: [] as Piece[], beam: [seg], hitTargets: [], moves: 0, status: 'playing', history: [], replayIndex: 0 }
-    expect(state.beam[0].endReason).toBe('none')
+    const state: GameState = { level: {} as Level, snapshots: [], replayIndex: 0, moves: 0 }
+    expect(state.snapshots).toHaveLength(0)
+    expect(seg.endReason).toBe('none')
   })
 })

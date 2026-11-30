@@ -1,6 +1,11 @@
 import { HANDCRAFTED_LEVELS } from './core/levels'
 import { traceBeam } from './core/raytrace'
-import type { Mirror, Piece, Prism, Vec } from './core/types'
+import type { Mirror, Prism, Vec } from './core/types'
+import {
+  createGame, currentPieces, rotatePiece, placeMirror, removeMirror,
+  undo, redo, reset, isWon, getHint, canUndo, canRedo,
+  type GameState,
+} from './core/game'
 import { renderScene, fitCanvas } from './ui/renderer'
 import { attachControls } from './ui/controls'
 
@@ -14,34 +19,63 @@ if (app) {
     <main class="stage">
       <canvas id="board" tabindex="0" role="application" aria-label="PrismPath board. Use arrow keys to rotate the selected prism or mirror. Click empty board to place a mirror. Right-click a mirror to remove it."></canvas>
     </main>
+    <div class="toolbar" role="toolbar" aria-label="Game controls">
+      <button id="btn-undo" type="button" title="Undo (Ctrl+Z)">Undo</button>
+      <button id="btn-redo" type="button" title="Redo (Ctrl+Shift+Z)">Redo</button>
+      <button id="btn-reset" type="button" title="Reset level">Reset</button>
+      <button id="btn-hint" type="button" title="Show hint">Hint</button>
+      <button id="btn-step-back" type="button" title="Step back in replay">◀ Step</button>
+      <button id="btn-step-fwd" type="button" title="Step forward in replay">Step ▶</button>
+    </div>
     <footer><span id="status" aria-live="polite"></span></footer>
-    <p class="hint">Drag a prism/mirror to rotate it · click empty board to place a mirror · right-click / Delete to remove · arrows rotate, Enter rotates 45°, Esc deselects</p>
+    <p class="hint">Drag a prism/mirror to rotate it · click empty board to place a mirror · right-click / Delete to remove · arrows rotate, Enter rotates 45°, Esc deselects · Ctrl+Z undo · Ctrl+Shift+Z redo</p>
   `
 }
 
 const canvas = document.querySelector<HTMLCanvasElement>('#board')
 const status = document.querySelector<HTMLSpanElement>('#status')
 const level = HANDCRAFTED_LEVELS[0]
-const pieces: Piece[] = [
-  ...level.emitters, ...level.prisms, ...level.mirrors, ...level.targets,
-]
+let game: GameState = createGame(level)
 let selectedId: string | null = null
 let mirrorCounter = 0
+let hintId: string | null = null
 
 function draw(phase: number) {
   if (!canvas) return
   const ctx = canvas.getContext('2d')
   if (!ctx) return
+  const pieces = currentPieces(game)
   const { segments, hitTargets } = traceBeam(level, pieces)
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-  renderScene(ctx, level, pieces, segments, { hitTargets, phase, reducedMotion: reduced, highlightId: selectedId ?? undefined })
+  renderScene(ctx, level, pieces, segments, {
+    hitTargets, phase, reducedMotion: reduced,
+    highlightId: selectedId ?? hintId ?? undefined,
+  })
   if (status) {
     const required = level.targets.filter((t) => t.required !== false)
     const won = required.every((t) => hitTargets.includes(t.id))
     const sel = pieces.find((p) => p.id === selectedId)
     const selText = sel ? ` · selected ${sel.kind} ${sel.id} (${Math.round((sel as Prism | Mirror).rotation ?? 0)}°)` : ''
-    status.textContent = (won ? 'Level complete!' : `Hit ${hitTargets.length}/${required.length} targets`) + selText
+    const hint = getHint(game)
+    const hintText = hint ? ` · hint: ${hint.message}` : ''
+    status.textContent = (won ? 'Level complete!' : `Hit ${hitTargets.length}/${required.length} targets`) + selText + hintText
   }
+  updateToolbar()
+}
+
+function updateToolbar() {
+  const undoBtn = document.querySelector<HTMLButtonElement>('#btn-undo')
+  const redoBtn = document.querySelector<HTMLButtonElement>('#btn-redo')
+  const resetBtn = document.querySelector<HTMLButtonElement>('#btn-reset')
+  const hintBtn = document.querySelector<HTMLButtonElement>('#btn-hint')
+  const backBtn = document.querySelector<HTMLButtonElement>('#btn-step-back')
+  const fwdBtn = document.querySelector<HTMLButtonElement>('#btn-step-fwd')
+  if (undoBtn) undoBtn.disabled = !canUndo(game)
+  if (redoBtn) redoBtn.disabled = !canRedo(game)
+  if (resetBtn) resetBtn.disabled = game.snapshots.length <= 1 && game.replayIndex === 0
+  if (backBtn) backBtn.disabled = !canUndo(game)
+  if (fwdBtn) fwdBtn.disabled = !canRedo(game)
+  if (hintBtn) hintBtn.disabled = isWon(game)
 }
 
 function resize() {
@@ -50,41 +84,56 @@ function resize() {
   draw(performance.now() / 1000)
 }
 
-function rotatePiece(id: string, rotation: number) {
-  const piece = pieces.find((p) => p.id === id)
-  if (!piece || (piece.kind !== 'prism' && piece.kind !== 'mirror')) return
-  piece.rotation = ((rotation % 360) + 360) % 360
+function rotatePieceUI(id: string, rotation: number) {
+  game = rotatePiece(game, id, rotation)
+  hintId = null
   draw(performance.now() / 1000)
 }
 
-function placeMirror(pos: Vec) {
-  const mirror: Mirror = {
-    id: `mirror-${++mirrorCounter}`,
-    kind: 'mirror',
-    pos: { x: Math.max(0, Math.min(level.width, pos.x)), y: Math.max(0, Math.min(level.height, pos.y)) },
-    rotation: 0,
-    length: 80,
-  }
-  pieces.push(mirror)
-  selectedId = mirror.id
+function placeMirrorUI(pos: Vec) {
+  game = placeMirror(game, pos, `mirror-${++mirrorCounter}`)
+  selectedId = `mirror-${mirrorCounter}`
+  hintId = null
   draw(performance.now() / 1000)
 }
 
-function removeMirror(id: string) {
-  const idx = pieces.findIndex((p) => p.id === id && p.kind === 'mirror')
-  if (idx === -1) return
-  pieces.splice(idx, 1)
+function removeMirrorUI(id: string) {
+  game = removeMirror(game, id)
   if (selectedId === id) selectedId = null
+  hintId = null
   draw(performance.now() / 1000)
 }
+
+function doUndo() { game = undo(game); hintId = null; draw(performance.now() / 1000) }
+function doRedo() { game = redo(game); hintId = null; draw(performance.now() / 1000) }
+function doReset() { game = reset(game); selectedId = null; hintId = null; draw(performance.now() / 1000) }
+function doHint() {
+  const hint = getHint(game)
+  hintId = hint?.pieceId ?? null
+  draw(performance.now() / 1000)
+}
+function doStepBack() { game = undo(game); draw(performance.now() / 1000) }
+function doStepFwd() { game = redo(game); draw(performance.now() / 1000) }
+
+document.querySelector('#btn-undo')?.addEventListener('click', doUndo)
+document.querySelector('#btn-redo')?.addEventListener('click', doRedo)
+document.querySelector('#btn-reset')?.addEventListener('click', doReset)
+document.querySelector('#btn-hint')?.addEventListener('click', doHint)
+document.querySelector('#btn-step-back')?.addEventListener('click', doStepBack)
+document.querySelector('#btn-step-fwd')?.addEventListener('click', doStepFwd)
+
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); doUndo() }
+  else if (e.ctrlKey && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); doRedo() }
+})
 
 void (canvas ? attachControls({
   canvas,
-  getPieces: () => pieces,
+  getPieces: () => currentPieces(game),
   getBoardSize: () => ({ width: level.width, height: level.height }),
-  onRotate: rotatePiece,
-  onPlaceMirror: placeMirror,
-  onRemoveMirror: removeMirror,
+  onRotate: rotatePieceUI,
+  onPlaceMirror: placeMirrorUI,
+  onRemoveMirror: removeMirrorUI,
   onSelect: (id) => { selectedId = id; draw(performance.now() / 1000) },
   getSelectedId: () => selectedId,
 }) : null)
