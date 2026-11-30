@@ -53,13 +53,54 @@ export function applyMove(state: GameState, mutate: (pieces: Piece[]) => void): 
   return { level: state.level, snapshots, replayIndex: snapshots.length - 1, moves: snapshots.length - 1 }
 }
 
+function normalizeRotation(rotation: number): number {
+  return ((rotation % 360) + 360) % 360
+}
+
 export function rotatePiece(state: GameState, id: string, rotation: number): GameState {
+  const current = currentPieces(state)
+  const piece = current.find((x) => x.id === id)
+  if (!piece || (piece.kind !== 'prism' && piece.kind !== 'mirror')) return state
+  const norm = normalizeRotation(rotation)
+  if (piece.rotation === norm) return state
   return applyMove(state, (pieces) => {
     const p = pieces.find((x) => x.id === id)
-    if (p && (p.kind === 'prism' || p.kind === 'mirror')) {
-      p.rotation = ((rotation % 360) + 360) % 360
-    }
+    if (p && (p.kind === 'prism' || p.kind === 'mirror')) p.rotation = norm
   })
+}
+
+/**
+ * Live rotation during a drag gesture: updates the current snapshot in place
+ * without pushing a new snapshot. Call commitDrag() at gesture end to push one.
+ */
+export function rotatePieceLive(state: GameState, id: string, rotation: number): GameState {
+  const current = currentPieces(state)
+  const piece = current.find((x) => x.id === id)
+  if (!piece || (piece.kind !== 'prism' && piece.kind !== 'mirror')) return state
+  const norm = normalizeRotation(rotation)
+  if (piece.rotation === norm) return state
+  const next = clonePieces(current)
+  const p = next.find((x) => x.id === id)
+  if (!p || (p.kind !== 'prism' && p.kind !== 'mirror')) return state
+  p.rotation = norm
+  const snapshots = state.snapshots.slice(0, state.replayIndex + 1)
+  snapshots[state.replayIndex] = next
+  return { ...state, snapshots }
+}
+
+/** Snapshot of the layout at drag start (baseline for commitDrag). */
+export function dragBaseline(state: GameState): Piece[] {
+  return clonePieces(currentPieces(state))
+}
+
+/** Push a snapshot for a drag gesture if the layout differs from the baseline. */
+export function commitDrag(state: GameState, baseline: Piece[]): GameState {
+  const current = currentPieces(state)
+  if (JSON.stringify(current) === JSON.stringify(baseline)) return state
+  const snapshots = state.snapshots.slice(0, state.replayIndex)
+  snapshots.push(clonePieces(baseline))
+  snapshots.push(clonePieces(current))
+  return { level: state.level, snapshots, replayIndex: snapshots.length - 1, moves: snapshots.length - 1 }
 }
 
 export function placeMirror(state: GameState, pos: Vec, id: string, length = 80): GameState {

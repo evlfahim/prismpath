@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createGame, rotatePiece, placeMirror, removeMirror, undo, redo, stepBack, stepForward, reset, isWon, getHint, currentPieces, canUndo, canRedo } from '../game'
+import { createGame, rotatePiece, rotatePieceLive, dragBaseline, commitDrag, placeMirror, removeMirror, undo, redo, stepBack, stepForward, reset, isWon, getHint, currentPieces, canUndo, canRedo } from '../game'
 import { HANDCRAFTED_LEVELS } from '../levels'
 import { traceBeam } from '../raytrace'
 
@@ -77,5 +77,37 @@ describe('game transitions', () => {
     expect((currentPieces(s).find((p) => p.id === 'm1') as { rotation?: number } | undefined)?.rotation).toBe(45)
     s = stepForward(s)
     expect((currentPieces(s).find((p) => p.id === 'm1') as { rotation?: number } | undefined)?.rotation).toBe(90)
+  })
+})
+
+describe('drag coalescing', () => {
+  it('rotatePiece is a no-op for identical rotation', () => {
+    const level = { id: 't', name: 't', width: 100, height: 100, emitters: [], prisms: [], mirrors: [{ id: 'm1', kind: 'mirror', pos: { x: 50, y: 50 }, rotation: 45, length: 80 }], targets: [] } as any
+    let s = createGame(level)
+    const before = s.snapshots.length
+    s = rotatePiece(s, 'm1', 45)
+    expect(s.snapshots.length).toBe(before)
+    expect(s.moves).toBe(0)
+  })
+  it('live rotate does not push snapshots; commit pushes one', () => {
+    const level = { id: 't', name: 't', width: 100, height: 100, emitters: [], prisms: [], mirrors: [{ id: 'm1', kind: 'mirror', pos: { x: 50, y: 50 }, rotation: 0, length: 80 }], targets: [] } as any
+    let s = createGame(level)
+    const baseline = dragBaseline(s)
+    s = rotatePieceLive(s, 'm1', 30)
+    s = rotatePieceLive(s, 'm1', 60)
+    s = rotatePieceLive(s, 'm1', 90)
+    expect(s.snapshots.length).toBe(1)
+    s = commitDrag(s, baseline)
+    expect(s.snapshots.length).toBe(2)
+    expect(s.moves).toBe(1)
+    const m1 = currentPieces(s).find((p) => p.id === 'm1'); expect(m1 && (m1.kind === 'mirror' || m1.kind === 'prism') && m1.rotation).toBe(90)
+  })
+  it('commitDrag is a no-op when layout unchanged', () => {
+    const level = { id: 't', name: 't', width: 100, height: 100, emitters: [], prisms: [], mirrors: [{ id: 'm1', kind: 'mirror', pos: { x: 50, y: 50 }, rotation: 0, length: 80 }], targets: [] } as any
+    let s = createGame(level)
+    const baseline = dragBaseline(s)
+    s = rotatePieceLive(s, 'm1', 0)
+    s = commitDrag(s, baseline)
+    expect(s.snapshots.length).toBe(1)
   })
 })

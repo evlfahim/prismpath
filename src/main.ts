@@ -4,10 +4,11 @@ import type { Difficulty, Level } from './core/types'
 import { traceBeam } from './core/raytrace'
 import type { Mirror, Prism, Vec } from './core/types'
 import {
-  createGame, currentPieces, rotatePiece, placeMirror, removeMirror,
+  createGame, currentPieces, rotatePiece, rotatePieceLive, dragBaseline, commitDrag, placeMirror, removeMirror,
   undo, redo, reset, isWon, getHint, canUndo, canRedo,
   type GameState,
 } from './core/game'
+import type { Piece } from './core/types'
 import { renderScene, fitCanvas } from './ui/renderer'
 import { computeScore } from './core/scoring'
 import { encodeLevelCode } from './core/levelcode'
@@ -155,8 +156,29 @@ function resize() {
   draw(performance.now() / 1000)
 }
 
+let dragBaselinePieces: Piece[] | null = null
+
 function rotatePieceUI(id: string, rotation: number) {
   game = rotatePiece(game, id, rotation)
+  hintId = null
+  draw(performance.now() / 1000)
+}
+
+function rotatePieceLiveUI(id: string, rotation: number) {
+  game = rotatePieceLive(game, id, rotation)
+  hintId = null
+  draw(performance.now() / 1000)
+}
+
+function onDragStartUI() {
+  dragBaselinePieces = dragBaseline(game)
+}
+
+function onDragEndUI() {
+  if (dragBaselinePieces) {
+    game = commitDrag(game, dragBaselinePieces)
+    dragBaselinePieces = null
+  }
   hintId = null
   draw(performance.now() / 1000)
 }
@@ -208,6 +230,9 @@ void (canvas ? attachControls({
   getPieces: () => currentPieces(game),
   getBoardSize: () => ({ width: level.width, height: level.height }),
   onRotate: rotatePieceUI,
+  onRotateLive: rotatePieceLiveUI,
+  onDragStart: onDragStartUI,
+  onDragEnd: onDragEndUI,
   onPlaceMirror: placeMirrorUI,
   onRemoveMirror: removeMirrorUI,
   onSelect: (id) => { selectedId = id; draw(performance.now() / 1000) },

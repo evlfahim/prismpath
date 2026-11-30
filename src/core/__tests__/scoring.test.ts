@@ -35,7 +35,7 @@ describe('scoring — extended', () => {
     const level = HANDCRAFTED_LEVELS[0]
     let state = createGame(level)
     // rotate mirror to hit target (45° mirror at 200,150; target at 200,255)
-    state = rotatePiece(state, 'm1', 45)
+    state = rotatePiece(state, 'm1', 30)
     const s = computeScore(state)
     // whether won or not, score is non-negative and moves counted
     expect(s.moves).toBe(1)

@@ -12,6 +12,10 @@ export interface ControlsOptions {
   /** board units per CSS pixel scale (canvas.width / level.width) */
   getBoardSize: () => { width: number; height: number }
   onRotate: (id: string, rotation: number) => void
+  /** live rotation during a drag (no history push) */
+  onRotateLive?: (id: string, rotation: number) => void
+  onDragStart?: (id: string) => void
+  onDragEnd?: () => void
   onPlaceMirror: (pos: Vec) => void
   onRemoveMirror: (id: string) => void
   onSelect: (id: string | null) => void
@@ -93,6 +97,7 @@ export function attachControls(opts: ControlsOptions): { destroy: () => void } {
       opts.onSelect(hit.id)
       dragging = { id: hit.id, moved: false }
       lastPointer = p
+      if (hit.kind === 'prism' || hit.kind === 'mirror') opts.onDragStart?.(hit.id)
       canvas.setPointerCapture?.(e.pointerId)
     } else {
       opts.onSelect(null)
@@ -109,10 +114,15 @@ export function attachControls(opts: ControlsOptions): { destroy: () => void } {
     const piece = opts.getPieces().find((x) => x.id === dragging!.id)
     if (!piece || (piece.kind !== 'prism' && piece.kind !== 'mirror')) return
     const ang = (Math.atan2(p.y - piece.pos.y, p.x - piece.pos.x) * 180) / Math.PI
-    opts.onRotate(piece.id, snap(ang, e.shiftKey))
+    const snapped = snap(ang, e.shiftKey)
+    if (opts.onRotateLive) opts.onRotateLive(piece.id, snapped)
+    else opts.onRotate(piece.id, snapped)
   }
 
-  const onPointerUp = () => { dragging = null }
+  const onPointerUp = () => {
+    if (dragging && (dragging.moved || true)) opts.onDragEnd?.()
+    dragging = null
+  }
 
   const onContextMenu = (e: MouseEvent) => e.preventDefault()
 
