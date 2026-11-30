@@ -1,3 +1,4 @@
+import './style.css'
 import { HANDCRAFTED_LEVELS } from './core/levels'
 import { traceBeam } from './core/raytrace'
 import type { Mirror, Prism, Vec } from './core/types'

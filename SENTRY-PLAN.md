@@ -37,5 +37,5 @@ Core engine in src/core as a dependency-free ESM module exposing createGame/step
 - [x] 8. Add scoring, best-score persistence, and shareable level-code encode/decode
 - [x] 9. Write unit tests for ray tracing, level validation, generator determinism, and scoring
 - [x] 10. Add accessibility pass: focus states, reduced motion, high-contrast beam, keyboard-only play
-- [ ] 11. Add local build/preview and a simple static deploy check
+- [x] 11. Add local build/preview and a simple static deploy check
 - [ ] 12. Write README with run instructions, controls, architecture, and plugin-wrapping guide
