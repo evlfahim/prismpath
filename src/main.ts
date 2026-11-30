@@ -7,6 +7,9 @@ import {
   type GameState,
 } from './core/game'
 import { renderScene, fitCanvas } from './ui/renderer'
+import { computeScore } from './core/scoring'
+import { encodeLevelCode } from './core/levelcode'
+import { loadBestScore, saveBestScore } from './ui/storage'
 import { attachControls } from './ui/controls'
 
 const app = document.querySelector<HTMLDivElement>('#app')
@@ -26,6 +29,11 @@ if (app) {
       <button id="btn-hint" type="button" title="Show hint">Hint</button>
       <button id="btn-step-back" type="button" title="Step back in replay">◀ Step</button>
       <button id="btn-step-fwd" type="button" title="Step forward in replay">Step ▶</button>
+      <button id="btn-code" type="button" title="Copy shareable level code">Copy code</button>
+    </div>
+    <div class="scorebar" aria-label="Score">
+      <span id="score">Score: 0</span>
+      <span id="best">Best: —</span>
     </div>
     <footer><span id="status" aria-live="polite"></span></footer>
     <p class="hint">Drag a prism/mirror to rotate it · click empty board to place a mirror · right-click / Delete to remove · arrows rotate, Enter rotates 45°, Esc deselects · Ctrl+Z undo · Ctrl+Shift+Z redo</p>
@@ -51,15 +59,24 @@ function draw(phase: number) {
     hitTargets, phase, reducedMotion: reduced,
     highlightId: selectedId ?? hintId ?? undefined,
   })
+  const required = level.targets.filter((t) => t.required !== false)
+  const won = required.every((t) => hitTargets.includes(t.id))
   if (status) {
-    const required = level.targets.filter((t) => t.required !== false)
-    const won = required.every((t) => hitTargets.includes(t.id))
     const sel = pieces.find((p) => p.id === selectedId)
     const selText = sel ? ` · selected ${sel.kind} ${sel.id} (${Math.round((sel as Prism | Mirror).rotation ?? 0)}°)` : ''
     const hint = getHint(game)
     const hintText = hint ? ` · hint: ${hint.message}` : ''
     status.textContent = (won ? 'Level complete!' : `Hit ${hitTargets.length}/${required.length} targets`) + selText + hintText
   }
+  const score = computeScore(game)
+  const scoreEl = document.querySelector<HTMLSpanElement>('#score')
+  const bestEl = document.querySelector<HTMLSpanElement>('#best')
+  if (scoreEl) scoreEl.textContent = `Score: ${score.score}`
+  if (won) {
+    saveBestScore(level.id, { score: score.score, moves: score.moves, pathLength: score.pathLength, date: new Date().toISOString() })
+  }
+  const best = loadBestScore(level.id)
+  if (bestEl) bestEl.textContent = best ? `Best: ${best.score}` : 'Best: —'
   updateToolbar()
 }
 
@@ -121,6 +138,11 @@ document.querySelector('#btn-reset')?.addEventListener('click', doReset)
 document.querySelector('#btn-hint')?.addEventListener('click', doHint)
 document.querySelector('#btn-step-back')?.addEventListener('click', doStepBack)
 document.querySelector('#btn-step-fwd')?.addEventListener('click', doStepFwd)
+document.querySelector('#btn-code')?.addEventListener('click', async () => {
+  const code = encodeLevelCode(level)
+  try { await navigator.clipboard.writeText(code); if (status) status.textContent = `Level code copied: ${code}` }
+  catch { if (status) status.textContent = `Level code: ${code}` }
+})
 
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); doUndo() }

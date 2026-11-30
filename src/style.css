@@ -31,3 +31,4 @@ canvas:focus-visible { outline: 2px solid #ffd166; outline-offset: 4px; }
 .toolbar button:hover:not(:disabled) { background: #262b3d; border-color: #3a4055; }
 .toolbar button:disabled { opacity: 0.4; cursor: not-allowed; }
 .toolbar button:focus-visible { outline: 2px solid #ffd166; outline-offset: 2px; }
+.scorebar { display:flex; gap:1rem; justify-content:center; font-variant-numeric:tabular-nums; color:#9fe8ff; margin:0.25rem 0; }

@@ -34,7 +34,7 @@ Core engine in src/core as a dependency-free ESM module exposing createGame/step
 - [x] 5. Build Canvas renderer for board, prisms, targets, and glowing beam path
 - [x] 6. Add pointer/touch/keyboard controls for rotating prisms and placing/removing mirrors
 - [x] 7. Implement undo, reset, hint, and replay/step-through state transitions
-- [ ] 8. Add scoring, best-score persistence, and shareable level-code encode/decode
+- [x] 8. Add scoring, best-score persistence, and shareable level-code encode/decode
 - [ ] 9. Write unit tests for ray tracing, level validation, generator determinism, and scoring
 - [ ] 10. Add accessibility pass: focus states, reduced motion, high-contrast beam, keyboard-only play
 - [ ] 11. Add local build/preview and a simple static deploy check
