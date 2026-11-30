@@ -39,3 +39,7 @@ Core engine in src/core as a dependency-free ESM module exposing createGame/step
 - [x] 10. Add accessibility pass: focus states, reduced motion, high-contrast beam, keyboard-only play
 - [x] 11. Add local build/preview and a simple static deploy check
 - [x] 12. Write README with run instructions, controls, architecture, and plugin-wrapping guide
+- [ ] 13. Add a level picker (handcrafted + seeded generator with difficulty ratings) and make the default level unwon on load
+- [ ] 14. Coalesce drag-rotate snapshots (debounce/coalesce per drag gesture) and skip snapshots for no-op rotations
+- [ ] 15. Improve getHint to name the actual blocking piece/segment, not just the target id
+- [ ] 16. Add a paste/load path for level codes and make Step/replay distinct from Undo/Redo
