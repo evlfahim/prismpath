@@ -111,3 +111,33 @@ describe('drag coalescing', () => {
     expect(s.snapshots.length).toBe(1)
   })
 })
+
+describe('getHint blocker naming', () => {
+  it('names the actual blocking piece, not just the target', () => {
+    const level = {
+      id: 't', name: 't', width: 200, height: 200,
+      emitters: [{ id: 'e1', kind: 'emitter', pos: { x: 10, y: 100 }, dir: { x: 1, y: 0 } }],
+      prisms: [],
+      mirrors: [{ id: 'm1', kind: 'mirror', pos: { x: 100, y: 100 }, rotation: 90, length: 40 }],
+      targets: [{ id: 't1', kind: 'target', pos: { x: 190, y: 100 }, radius: 8 }],
+    } as any
+    const s = createGame(level)
+    const hint = getHint(s)
+    expect(hint).not.toBeNull()
+    expect(hint!.pieceId).toBe('m1')
+    expect(hint!.message).toContain('m1')
+  })
+
+  it('names edge exit when beam leaves the board', () => {
+    const level = {
+      id: 't', name: 't', width: 200, height: 200,
+      emitters: [{ id: 'e1', kind: 'emitter', pos: { x: 10, y: 100 }, dir: { x: 1, y: 0 } }],
+      prisms: [], mirrors: [],
+      targets: [{ id: 't1', kind: 'target', pos: { x: 100, y: 20 }, radius: 8 }],
+    } as any
+    const s = createGame(level)
+    const hint = getHint(s)
+    expect(hint).not.toBeNull()
+    expect(hint!.message).toMatch(/exits the board|misses/)
+  })
+})

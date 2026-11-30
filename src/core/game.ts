@@ -176,7 +176,7 @@ function nearestPiece(pieces: Piece[], p: Vec, maxDist: number): Piece | null {
  */
 export function getHint(state: GameState): Hint | null {
   const pieces = currentPieces(state)
-  const { segments, hitTargets } = traceBeam(state.level, pieces)
+  const { segments, hitTargets, lastHit, lastPieceId } = traceBeam(state.level, pieces)
   const required = state.level.targets.filter((t) => t.required !== false)
   const missing = required.filter((t) => !hitTargets.includes(t.id))
   if (missing.length === 0) return null
@@ -187,14 +187,32 @@ export function getHint(state: GameState): Hint | null {
     return { pieceId: target.id, message: `Beam never reaches ${target.id}. Check the emitter direction.` }
   }
 
-  const blocker = nearestPiece(pieces, last.to, 80)
   const dir = last.dir
   const dirDeg = Math.round((Math.atan2(dir.y, dir.x) * 180) / Math.PI)
+
+  // Name the actual blocking piece: the last piece the beam interacted with
+  // before termination, falling back to the nearest piece to the beam end.
+  const blocker = (lastPieceId && pieces.find((p) => p.id === lastPieceId && p.kind !== 'target')) || nearestPiece(pieces, last.to, 80)
   if (blocker && blocker.kind !== 'target') {
     return {
       pieceId: blocker.id,
       direction: dir,
       message: `Beam stops at ${blocker.kind} ${blocker.id} (${dirDeg}°) — adjust it so the beam reaches ${target.id}.`,
+    }
+  }
+
+  if (lastHit?.kind === 'edge') {
+    return {
+      pieceId: target.id,
+      direction: dir,
+      message: `Beam exits the board at ${dirDeg}° and never reaches ${target.id} — adjust the path toward the target.`,
+    }
+  }
+  if (lastHit?.kind === 'maxBounces') {
+    return {
+      pieceId: target.id,
+      direction: dir,
+      message: `Beam loops too many times before reaching ${target.id} — adjust the mirrors/prisms to shorten the path.`,
     }
   }
   return {

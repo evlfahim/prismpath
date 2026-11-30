@@ -148,6 +148,10 @@ function reflect(dir: Vec, normal: Vec): Vec {
 export interface TraceResult {
   segments: BeamSegment[]
   hitTargets: string[]
+  /** what terminated the beam (last hit), for hints */
+  lastHit?: { kind: 'target' | 'edge' | 'maxBounces' }
+  /** id of the last piece the beam interacted with before termination */
+  lastPieceId?: string
 }
 
 interface Hit {
@@ -236,6 +240,8 @@ function prismExit(origin: Vec, dir: Vec, prism: Prism, entryEdge: number): { t:
 function traceEmitter(emitter: Emitter, level: Level, pieces: Piece[]): TraceResult {
   const segments: BeamSegment[] = []
   const hitTargets: string[] = []
+  let lastHit: TraceResult['lastHit'] | undefined
+  let lastPieceId: string | undefined
   const maxBounces = level.maxBounces ?? 32
   let pos = { ...emitter.pos }
   let dir = norm(emitter.dir)
@@ -250,18 +256,22 @@ function traceEmitter(emitter: Emitter, level: Level, pieces: Piece[]): TraceRes
       const to = add(pos, scale(dir, hit.t))
       segments.push({ from: pos, to, dir, bounces, endReason: 'target' })
       if (!hitTargets.includes(hit.target.id)) hitTargets.push(hit.target.id)
+      lastHit = { kind: 'target' }
+      lastPieceId = hit.target.id
       break
     }
 
     if (hit.kind === 'edge') {
       const to = add(pos, scale(dir, hit.t))
       segments.push({ from: pos, to, dir, bounces, endReason: 'edge' })
+      lastHit = { kind: 'edge' }
       break
     }
 
     if (hit.kind === 'mirror' && hit.mirror) {
       const to = add(pos, scale(dir, hit.t))
       segments.push({ from: pos, to, dir, bounces, endReason: 'none' })
+      lastPieceId = hit.mirror.id
       const [a, b] = mirrorSegment(hit.mirror)
       const n = edgeNormal(a, b, dir)
       dir = reflect(dir, n)
@@ -269,6 +279,7 @@ function traceEmitter(emitter: Emitter, level: Level, pieces: Piece[]): TraceRes
       bounces++
       if (bounces >= maxBounces) {
         segments.push({ from: pos, to: pos, dir, bounces, endReason: 'maxBounces' })
+        lastHit = { kind: 'maxBounces' }
         break
       }
       continue
@@ -279,6 +290,7 @@ function traceEmitter(emitter: Emitter, level: Level, pieces: Piece[]): TraceRes
       if (!entry) break
       const entryPoint = add(pos, scale(dir, entry.t))
       segments.push({ from: pos, to: entryPoint, dir, bounces, endReason: 'none' })
+      lastPieceId = hit.prism.id
       const verts = prismVertices(hit.prism)
       const a = verts[entry.edgeIndex]
       const b = verts[(entry.edgeIndex + 1) % verts.length]
@@ -302,23 +314,28 @@ function traceEmitter(emitter: Emitter, level: Level, pieces: Piece[]): TraceRes
       bounces++
       if (bounces >= maxBounces) {
         segments.push({ from: pos, to: pos, dir, bounces, endReason: 'maxBounces' })
+        lastHit = { kind: 'maxBounces' }
         break
       }
       continue
     }
   }
 
-  return { segments, hitTargets }
+  return { segments, hitTargets, lastHit, lastPieceId }
 }
 
 export function traceBeam(level: Level, pieces: Piece[]): TraceResult {
   const emitters = pieces.filter((p): p is Emitter => p.kind === 'emitter')
   const segments: BeamSegment[] = []
   const hitTargets: string[] = []
+  let lastHit: TraceResult['lastHit'] | undefined
+  let lastPieceId: string | undefined
   for (const e of emitters) {
     const r = traceEmitter(e, level, pieces)
     segments.push(...r.segments)
     for (const id of r.hitTargets) if (!hitTargets.includes(id)) hitTargets.push(id)
+    if (r.lastHit) lastHit = r.lastHit
+    if (r.lastPieceId) lastPieceId = r.lastPieceId
   }
-  return { segments, hitTargets }
+  return { segments, hitTargets, lastHit, lastPieceId }
 }
