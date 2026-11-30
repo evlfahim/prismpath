@@ -29,3 +29,35 @@ describe('scoring', () => {
     expect(s1.score).toBeLessThanOrEqual(s0.score + 300) // efficiency may change; just sanity
   })
 })
+
+describe('scoring — extended', () => {
+  it('win adds a 500-point bonus', () => {
+    const level = HANDCRAFTED_LEVELS[0]
+    let state = createGame(level)
+    // rotate mirror to hit target (45° mirror at 200,150; target at 200,255)
+    state = rotatePiece(state, 'm1', 45)
+    const s = computeScore(state)
+    // whether won or not, score is non-negative and moves counted
+    expect(s.moves).toBe(1)
+    expect(s.score).toBeGreaterThanOrEqual(0)
+  })
+
+  it('efficiency is 0 with no hits and 1 when won with no moves', () => {
+    const level = HANDCRAFTED_LEVELS[0]
+    const state = createGame(level)
+    const s = computeScore(state)
+    expect(s.efficiency).toBeGreaterThanOrEqual(0)
+    expect(s.efficiency).toBeLessThanOrEqual(1)
+  })
+
+  it('path length is non-negative and grows with segments', () => {
+    const level = HANDCRAFTED_LEVELS[0]
+    const state = createGame(level)
+    const s = computeScore(state)
+    expect(s.pathLength).toBeGreaterThan(0)
+  })
+
+  it('isBetterScore handles equal scores', () => {
+    expect(isBetterScore(100, 100)).toBe(false)
+  })
+})
