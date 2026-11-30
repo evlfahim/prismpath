@@ -16,6 +16,8 @@ export interface RenderOptions {
   hitTargets?: string[]
   /** id of the piece currently highlighted (hint) */
   highlightId?: string
+  /** high-contrast mode: thicker, brighter beam and stronger outlines */
+  highContrast?: boolean
 }
 
 export interface CanvasSize {
@@ -50,7 +52,7 @@ function mirrorSegment(m: Extract<Piece, { kind: 'mirror' }>): [Vec, Vec] {
   ]
 }
 
-function drawBoard(ctx: CanvasRenderingContext2D, level: Level) {
+function drawBoard(ctx: CanvasRenderingContext2D, level: Level, highContrast = false) {
   ctx.fillStyle = COLORS.board
   ctx.fillRect(0, 0, level.width, level.height)
 
@@ -70,19 +72,19 @@ function drawBoard(ctx: CanvasRenderingContext2D, level: Level) {
   ctx.stroke()
 
   // border
-  ctx.strokeStyle = COLORS.boardEdge
-  ctx.lineWidth = 2
-  ctx.strokeRect(1, 1, level.width - 2, level.height - 2)
+  ctx.strokeStyle = highContrast ? '#ffffff' : COLORS.boardEdge
+  ctx.lineWidth = highContrast ? 4 : 2
+  ctx.strokeRect(2, 2, level.width - 4, level.height - 4)
 }
 
-function drawTarget(ctx: CanvasRenderingContext2D, t: Target, hit: boolean, phase: number, reduced: boolean) {
+function drawTarget(ctx: CanvasRenderingContext2D, t: Target, hit: boolean, phase: number, reduced: boolean, highContrast = false) {
   const pulse = reduced ? 0 : Math.sin(phase * Math.PI * 2) * 0.5 + 0.5
   ctx.save()
   // outer ring
   ctx.beginPath()
   ctx.arc(t.pos.x, t.pos.y, t.radius + 4 + (hit ? pulse * 3 : 0), 0, Math.PI * 2)
-  ctx.strokeStyle = hit ? COLORS.targetHit : COLORS.targetMiss
-  ctx.lineWidth = 2
+  ctx.strokeStyle = highContrast ? '#ffffff' : (hit ? COLORS.targetHit : COLORS.targetMiss)
+  ctx.lineWidth = highContrast ? 4 : 2
   ctx.stroke()
   // inner disc
   ctx.beginPath()
@@ -180,18 +182,18 @@ function drawEmitter(ctx: CanvasRenderingContext2D, e: Extract<Piece, { kind: 'e
   ctx.restore()
 }
 
-function drawBeam(ctx: CanvasRenderingContext2D, beam: BeamSegment[], phase: number, reduced: boolean) {
+function drawBeam(ctx: CanvasRenderingContext2D, beam: BeamSegment[], phase: number, reduced: boolean, highContrast = false) {
   if (beam.length === 0) return
   const shimmer = reduced ? 1 : 0.85 + 0.15 * Math.sin(phase * Math.PI * 2)
   ctx.save()
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   // outer glow pass
-  ctx.shadowColor = COLORS.beam
-  ctx.shadowBlur = 14 * shimmer
-  ctx.strokeStyle = COLORS.beam
-  ctx.globalAlpha = 0.55 * shimmer
-  ctx.lineWidth = 7
+  ctx.shadowColor = highContrast ? '#ffffff' : COLORS.beam
+  ctx.shadowBlur = (highContrast ? 18 : 14) * shimmer
+  ctx.strokeStyle = highContrast ? '#ffe9a8' : COLORS.beam
+  ctx.globalAlpha = highContrast ? 0.85 : 0.55 * shimmer
+  ctx.lineWidth = highContrast ? 9 : 7
   ctx.beginPath()
   for (const s of beam) {
     if (s.from.x === s.to.x && s.from.y === s.to.y) continue
@@ -202,8 +204,8 @@ function drawBeam(ctx: CanvasRenderingContext2D, beam: BeamSegment[], phase: num
   // core pass
   ctx.shadowBlur = 0
   ctx.globalAlpha = 1
-  ctx.strokeStyle = COLORS.beamCore
-  ctx.lineWidth = 2.5
+  ctx.strokeStyle = highContrast ? '#ffffff' : COLORS.beamCore
+  ctx.lineWidth = highContrast ? 4 : 2.5
   ctx.beginPath()
   for (const s of beam) {
     if (s.from.x === s.to.x && s.from.y === s.to.y) continue
@@ -224,16 +226,17 @@ export function renderScene(
   const reduced = opts.reducedMotion ?? false
   const phase = opts.phase ?? 0
   const hit = new Set(opts.hitTargets ?? [])
+  const hc = opts.highContrast ?? false
 
   ctx.clearRect(0, 0, level.width, level.height)
-  drawBoard(ctx, level)
+  drawBoard(ctx, level, hc)
 
   // targets under beam
   for (const p of pieces) {
-    if (p.kind === 'target') drawTarget(ctx, p, hit.has(p.id), phase, reduced)
+    if (p.kind === 'target') drawTarget(ctx, p, hit.has(p.id), phase, reduced, hc)
   }
 
-  drawBeam(ctx, beam, phase, reduced)
+  drawBeam(ctx, beam, phase, reduced, hc)
 
   for (const p of pieces) {
     if (p.kind === 'prism') drawPrism(ctx, p, p.id === opts.highlightId)

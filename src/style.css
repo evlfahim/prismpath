@@ -32,3 +32,24 @@ canvas:focus-visible { outline: 2px solid #ffd166; outline-offset: 4px; }
 .toolbar button:disabled { opacity: 0.4; cursor: not-allowed; }
 .toolbar button:focus-visible { outline: 2px solid #ffd166; outline-offset: 2px; }
 .scorebar { display:flex; gap:1rem; justify-content:center; font-variant-numeric:tabular-nums; color:#9fe8ff; margin:0.25rem 0; }
+
+/* Accessibility: high-contrast mode + focus visibility */
+:root.high-contrast body, html.high-contrast body { background: #000; color: #fff; }
+html.high-contrast canvas { border: 3px solid #fff; }
+html.high-contrast .toolbar button { border-width: 2px; border-color: #fff; background: #000; color: #fff; }
+html.high-contrast .toolbar button:focus-visible, html.high-contrast canvas:focus-visible { outline: 3px solid #ffe9a8; outline-offset: 3px; }
+html.high-contrast footer, html.high-contrast .scorebar, html.high-contrast .tagline, html.high-contrast .hint { color: #fff; }
+
+@media (prefers-contrast: more) {
+  body { background: #000; color: #fff; }
+  canvas { border: 3px solid #fff; }
+  .toolbar button { border-width: 2px; border-color: #fff; background: #000; color: #fff; }
+  .toolbar button:focus-visible, canvas:focus-visible { outline: 3px solid #ffe9a8; outline-offset: 3px; }
+  footer, .scorebar, .tagline, .hint { color: #fff; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
+button:focus-visible, canvas:focus-visible { outline: 3px solid #ffd166; outline-offset: 3px; }

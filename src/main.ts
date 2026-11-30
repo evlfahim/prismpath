@@ -30,6 +30,7 @@ if (app) {
       <button id="btn-step-back" type="button" title="Step back in replay">◀ Step</button>
       <button id="btn-step-fwd" type="button" title="Step forward in replay">Step ▶</button>
       <button id="btn-code" type="button" title="Copy shareable level code">Copy code</button>
+      <button id="btn-contrast" type="button" aria-pressed="false" title="Toggle high contrast">High contrast</button>
     </div>
     <div class="scorebar" aria-label="Score">
       <span id="score">Score: 0</span>
@@ -47,6 +48,7 @@ let game: GameState = createGame(level)
 let selectedId: string | null = null
 let mirrorCounter = 0
 let hintId: string | null = null
+let highContrast = window.matchMedia?.('(prefers-contrast: more)').matches ?? false
 
 function draw(phase: number) {
   if (!canvas) return
@@ -56,7 +58,7 @@ function draw(phase: number) {
   const { segments, hitTargets } = traceBeam(level, pieces)
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
   renderScene(ctx, level, pieces, segments, {
-    hitTargets, phase, reducedMotion: reduced,
+    hitTargets, phase, reducedMotion: reduced, highContrast,
     highlightId: selectedId ?? hintId ?? undefined,
   })
   const required = level.targets.filter((t) => t.required !== false)
@@ -164,6 +166,16 @@ resize()
 window.addEventListener('resize', resize)
 
 const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+const contrastBtn = document.querySelector<HTMLButtonElement>('#btn-contrast')
+function syncContrastBtn() {
+  if (contrastBtn) { contrastBtn.setAttribute('aria-pressed', String(highContrast)); contrastBtn.textContent = highContrast ? 'High contrast ✓' : 'High contrast' }
+  document.documentElement.classList.toggle('high-contrast', highContrast)
+}
+syncContrastBtn()
+contrastBtn?.addEventListener('click', () => { highContrast = !highContrast; syncContrastBtn(); draw(performance.now() / 1000) })
+window.matchMedia?.('(prefers-contrast: more)').addEventListener?.('change', (e) => { if (e.matches) { highContrast = true; syncContrastBtn(); draw(performance.now() / 1000) } })
+window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => draw(performance.now() / 1000))
+
 if (!reduced) {
   let raf = 0
   const loop = (t: number) => {
