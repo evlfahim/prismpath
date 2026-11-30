@@ -27,7 +27,7 @@ TypeScript + Vite + Canvas 2D + Vitest; plain web app, no paid services, no back
 Core engine in src/core as a dependency-free ESM module exposing createGame/step/render-state APIs; web UI is one adapter, so it can be wrapped as a browser extension, VS Code/Obsidian-style plugin, or embedded widget without changing physics
 
 ## Steps
-- [ ] 1. Scaffold Vite + TypeScript + Vitest app and add npm scripts for dev, test, build
+- [x] 1. Scaffold Vite + TypeScript + Vitest app and add npm scripts for dev, test, build
 - [ ] 2. Define core types: emitter, prism, mirror, target, level, beam segment, and game state
 - [ ] 3. Implement pure ray tracer: direction, reflection, refraction, absorption, target hit, and max-bounce guard
 - [ ] 4. Add level schema and 3 handcrafted levels plus a seeded generator with difficulty metadata
