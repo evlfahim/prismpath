@@ -17,7 +17,7 @@ describe('core types', () => {
 
   it('accepts a game state shape', () => {
     const seg: BeamSegment = { from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, dir: { x: 1, y: 0 }, bounces: 0, endReason: 'none' }
-    const state: GameState = { level: {} as Level, snapshots: [], replayIndex: 0, moves: 0 }
+    const state: GameState = { level: {} as Level, snapshots: [], replayIndex: 0, moves: 0, replayCursor: null }
     expect(state.snapshots).toHaveLength(0)
     expect(seg.endReason).toBe('none')
   })

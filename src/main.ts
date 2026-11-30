@@ -5,13 +5,13 @@ import { traceBeam } from './core/raytrace'
 import type { Mirror, Prism, Vec } from './core/types'
 import {
   createGame, currentPieces, rotatePiece, rotatePieceLive, dragBaseline, commitDrag, placeMirror, removeMirror,
-  undo, redo, reset, isWon, getHint, canUndo, canRedo,
+  undo, redo, reset, isWon, getHint, canUndo, canRedo, canStepBack, canStepForward, isReplaying, stepBack, stepForward,
   type GameState,
 } from './core/game'
 import type { Piece } from './core/types'
 import { renderScene, fitCanvas } from './ui/renderer'
 import { computeScore } from './core/scoring'
-import { encodeLevelCode } from './core/levelcode'
+import { encodeLevelCode, decodeLevelCode } from './core/levelcode'
 import { loadBestScore, saveBestScore } from './ui/storage'
 import { attachControls } from './ui/controls'
 
@@ -27,6 +27,12 @@ if (app) {
       <select id="level-picker"></select>
       <span id="level-difficulty" class="difficulty" aria-hidden="true"></span>
     </section>
+    <section class="code-load" aria-label="Load level code">
+      <label for="level-code-input">Code</label>
+      <input id="level-code-input" type="text" placeholder="Paste a level code (PP1.…)" autocomplete="off" spellcheck="false" />
+      <button id="btn-load-code" type="button" title="Load the code in the input">Load</button>
+      <button id="btn-paste-code" type="button" title="Paste from clipboard and load">Paste</button>
+    </section>
     <main class="stage">
       <canvas id="board" tabindex="0" role="application" aria-label="PrismPath board. Use arrow keys to rotate the selected prism or mirror. Click empty board to place a mirror. Right-click a mirror to remove it."></canvas>
     </main>
@@ -38,6 +44,7 @@ if (app) {
       <button id="btn-step-back" type="button" title="Step back in replay">◀ Step</button>
       <button id="btn-step-fwd" type="button" title="Step forward in replay">Step ▶</button>
       <button id="btn-code" type="button" title="Copy shareable level code">Copy code</button>
+      <button id="btn-replay-exit" type="button" title="Return to the latest state">Exit replay</button>
       <button id="btn-contrast" type="button" aria-pressed="false" title="Toggle high contrast">High contrast</button>
     </div>
     <div class="scorebar" aria-label="Score">
@@ -67,10 +74,48 @@ function loadLevel(next: Level) {
   hintId = null
   mirrorCounter = 0
   const picker = document.querySelector<HTMLSelectElement>('#level-picker')
-  if (picker) picker.value = level.id
+  if (picker) {
+    const known = PICKER_LEVELS.some((l) => l.id === level.id)
+    if (!known) {
+      let custom = picker.querySelector<HTMLOptionElement>('option[value="__custom__"]')
+      if (!custom) {
+        custom = document.createElement('option')
+        custom.value = '__custom__'
+        picker.appendChild(custom)
+      }
+      custom.textContent = `${level.name} (${level.difficulty}) — pasted`
+      picker.value = '__custom__'
+    } else {
+      picker.value = level.id
+    }
+  }
   const diff = document.querySelector<HTMLSpanElement>('#level-difficulty')
   if (diff) { diff.textContent = level.difficulty; diff.dataset.difficulty = level.difficulty }
   resize()
+}
+
+function loadLevelCodeFromInput() {
+  const input = document.querySelector<HTMLInputElement>('#level-code-input')
+  const code = input?.value.trim()
+  if (!code) { if (status) status.textContent = 'Paste a level code first.'; return }
+  try {
+    const decoded = decodeLevelCode(code)
+    loadLevel(decoded)
+    if (status) status.textContent = `Loaded level code: ${decoded.name}`
+  } catch (err) {
+    if (status) status.textContent = `Invalid code: ${err instanceof Error ? err.message : String(err)}`
+  }
+}
+
+async function pasteAndLoad() {
+  try {
+    const text = await navigator.clipboard.readText()
+    const input = document.querySelector<HTMLInputElement>('#level-code-input')
+    if (input) input.value = text.trim()
+    loadLevelCodeFromInput()
+  } catch {
+    if (status) status.textContent = 'Clipboard unavailable — paste the code into the input and press Load.'
+  }
 }
 
 function initPicker() {
@@ -117,11 +162,12 @@ function draw(phase: number) {
   const required = level.targets.filter((t) => t.required !== false)
   const won = required.every((t) => hitTargets.includes(t.id))
   if (status) {
+    const replayTag = isReplaying(game) ? ' · replay' : ''
     const sel = pieces.find((p) => p.id === selectedId)
     const selText = sel ? ` · selected ${sel.kind} ${sel.id} (${Math.round((sel as Prism | Mirror).rotation ?? 0)}°)` : ''
     const hint = getHint(game)
     const hintText = hint ? ` · hint: ${hint.message}` : ''
-    status.textContent = (won ? 'Level complete!' : `Hit ${hitTargets.length}/${required.length} targets`) + selText + hintText
+    status.textContent = (won ? 'Level complete!' : `Hit ${hitTargets.length}/${required.length} targets`) + replayTag + selText + hintText
   }
   const score = computeScore(game)
   const scoreEl = document.querySelector<HTMLSpanElement>('#score')
@@ -145,8 +191,10 @@ function updateToolbar() {
   if (undoBtn) undoBtn.disabled = !canUndo(game)
   if (redoBtn) redoBtn.disabled = !canRedo(game)
   if (resetBtn) resetBtn.disabled = game.snapshots.length <= 1 && game.replayIndex === 0
-  if (backBtn) backBtn.disabled = !canUndo(game)
-  if (fwdBtn) fwdBtn.disabled = !canRedo(game)
+  if (backBtn) backBtn.disabled = !canStepBack(game)
+  if (fwdBtn) fwdBtn.disabled = !canStepForward(game)
+  const replayExit = document.querySelector<HTMLButtonElement>('#btn-replay-exit')
+  if (replayExit) replayExit.disabled = !isReplaying(game)
   if (hintBtn) hintBtn.disabled = isWon(game)
 }
 
@@ -205,8 +253,9 @@ function doHint() {
   hintId = hint?.pieceId ?? null
   draw(performance.now() / 1000)
 }
-function doStepBack() { game = undo(game); draw(performance.now() / 1000) }
-function doStepFwd() { game = redo(game); draw(performance.now() / 1000) }
+function doStepBack() { game = stepBack(game); draw(performance.now() / 1000) }
+function doStepFwd() { game = stepForward(game); draw(performance.now() / 1000) }
+function doExitReplay() { if (game.replayCursor !== null) { game = { ...game, replayCursor: null }; draw(performance.now() / 1000) } }
 
 document.querySelector('#btn-undo')?.addEventListener('click', doUndo)
 document.querySelector('#btn-redo')?.addEventListener('click', doRedo)
@@ -214,6 +263,10 @@ document.querySelector('#btn-reset')?.addEventListener('click', doReset)
 document.querySelector('#btn-hint')?.addEventListener('click', doHint)
 document.querySelector('#btn-step-back')?.addEventListener('click', doStepBack)
 document.querySelector('#btn-step-fwd')?.addEventListener('click', doStepFwd)
+document.querySelector('#btn-replay-exit')?.addEventListener('click', doExitReplay)
+document.querySelector('#btn-load-code')?.addEventListener('click', loadLevelCodeFromInput)
+document.querySelector('#btn-paste-code')?.addEventListener('click', () => { void pasteAndLoad() })
+document.querySelector('#level-code-input')?.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') loadLevelCodeFromInput() })
 document.querySelector('#btn-code')?.addEventListener('click', async () => {
   const code = encodeLevelCode(level)
   try { await navigator.clipboard.writeText(code); if (status) status.textContent = `Level code copied: ${code}` }

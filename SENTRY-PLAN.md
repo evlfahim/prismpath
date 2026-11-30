@@ -42,4 +42,4 @@ Core engine in src/core as a dependency-free ESM module exposing createGame/step
 - [x] 13. Add a level picker (handcrafted + seeded generator with difficulty ratings) and make the default level unwon on load
 - [x] 14. Coalesce drag-rotate snapshots (debounce/coalesce per drag gesture) and skip snapshots for no-op rotations
 - [x] 15. Improve getHint to name the actual blocking piece/segment, not just the target id
-- [ ] 16. Add a paste/load path for level codes and make Step/replay distinct from Undo/Redo
+- [x] 16. Add a paste/load path for level codes and make Step/replay distinct from Undo/Redo

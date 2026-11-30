@@ -65,3 +65,13 @@ button:focus-visible, canvas:focus-visible { outline: 3px solid #ffd166; outline
 .difficulty[data-difficulty="expert"] { color:#ff6b6b; border-color:#4a1e1e; }
 html.high-contrast .picker select { background:#000; color:#fff; border-color:#fff; }
 html.high-contrast .difficulty { color:#fff; border-color:#fff; }
+
+.code-load { display:flex; align-items:center; justify-content:center; gap:8px; margin:0.25rem 0 0.5rem; flex-wrap:wrap; }
+.code-load label { font-size:0.85rem; color:#9aa0b4; }
+.code-load input { background:#1e2230; color:#e8eaf0; border:1px solid #2a2e3d; border-radius:8px; padding:6px 10px; font:inherit; min-width:260px; }
+.code-load input:focus-visible { outline:2px solid #ffd166; outline-offset:2px; }
+.code-load button { background:#1e2230; color:#e8eaf0; border:1px solid #2a2e3d; border-radius:8px; padding:6px 12px; font:inherit; cursor:pointer; }
+.code-load button:hover { border-color:#ffd166; }
+.code-load button:focus-visible { outline:2px solid #ffd166; outline-offset:2px; }
+html.high-contrast .code-load input { background:#000; color:#fff; border-color:#fff; }
+html.high-contrast .code-load button { background:#000; color:#fff; border-color:#fff; }

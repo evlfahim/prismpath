@@ -14,6 +14,11 @@ export interface GameState {
   snapshots: Piece[][]
   replayIndex: number
   moves: number
+  /**
+   * Replay cursor: when set, the board shows snapshots[replayCursor] without
+   * changing the edit cursor (replayIndex). Undo/redo clear it.
+   */
+  replayCursor: number | null
 }
 
 export interface Hint {
@@ -30,11 +35,11 @@ function clonePieces(pieces: Piece[]): Piece[] {
 
 export function createGame(level: Level): GameState {
   const initial = clonePieces([...level.emitters, ...level.prisms, ...level.mirrors, ...level.targets])
-  return { level, snapshots: [initial], replayIndex: 0, moves: 0 }
+  return { level, snapshots: [initial], replayIndex: 0, moves: 0, replayCursor: null }
 }
 
 export function currentPieces(state: GameState): Piece[] {
-  return state.snapshots[state.replayIndex]
+  return state.snapshots[state.replayCursor ?? state.replayIndex]
 }
 
 export function isWon(state: GameState): boolean {
@@ -45,12 +50,12 @@ export function isWon(state: GameState): boolean {
 
 /** Apply a mutation to the current layout and push a snapshot. */
 export function applyMove(state: GameState, mutate: (pieces: Piece[]) => void): GameState {
-  const current = currentPieces(state)
+  const current = state.snapshots[state.replayIndex]
   const next = clonePieces(current)
   mutate(next)
   const snapshots = state.snapshots.slice(0, state.replayIndex + 1)
   snapshots.push(next)
-  return { level: state.level, snapshots, replayIndex: snapshots.length - 1, moves: snapshots.length - 1 }
+  return { level: state.level, snapshots, replayIndex: snapshots.length - 1, moves: snapshots.length - 1, replayCursor: null }
 }
 
 function normalizeRotation(rotation: number): number {
@@ -58,7 +63,7 @@ function normalizeRotation(rotation: number): number {
 }
 
 export function rotatePiece(state: GameState, id: string, rotation: number): GameState {
-  const current = currentPieces(state)
+  const current = state.snapshots[state.replayIndex]
   const piece = current.find((x) => x.id === id)
   if (!piece || (piece.kind !== 'prism' && piece.kind !== 'mirror')) return state
   const norm = normalizeRotation(rotation)
@@ -74,7 +79,7 @@ export function rotatePiece(state: GameState, id: string, rotation: number): Gam
  * without pushing a new snapshot. Call commitDrag() at gesture end to push one.
  */
 export function rotatePieceLive(state: GameState, id: string, rotation: number): GameState {
-  const current = currentPieces(state)
+  const current = state.snapshots[state.replayIndex]
   const piece = current.find((x) => x.id === id)
   if (!piece || (piece.kind !== 'prism' && piece.kind !== 'mirror')) return state
   const norm = normalizeRotation(rotation)
@@ -85,22 +90,22 @@ export function rotatePieceLive(state: GameState, id: string, rotation: number):
   p.rotation = norm
   const snapshots = state.snapshots.slice(0, state.replayIndex + 1)
   snapshots[state.replayIndex] = next
-  return { ...state, snapshots }
+  return { ...state, snapshots, replayCursor: null }
 }
 
 /** Snapshot of the layout at drag start (baseline for commitDrag). */
 export function dragBaseline(state: GameState): Piece[] {
-  return clonePieces(currentPieces(state))
+  return clonePieces(state.snapshots[state.replayIndex])
 }
 
 /** Push a snapshot for a drag gesture if the layout differs from the baseline. */
 export function commitDrag(state: GameState, baseline: Piece[]): GameState {
-  const current = currentPieces(state)
+  const current = state.snapshots[state.replayIndex]
   if (JSON.stringify(current) === JSON.stringify(baseline)) return state
   const snapshots = state.snapshots.slice(0, state.replayIndex)
   snapshots.push(clonePieces(baseline))
   snapshots.push(clonePieces(current))
-  return { level: state.level, snapshots, replayIndex: snapshots.length - 1, moves: snapshots.length - 1 }
+  return { level: state.level, snapshots, replayIndex: snapshots.length - 1, moves: snapshots.length - 1, replayCursor: null }
 }
 
 export function placeMirror(state: GameState, pos: Vec, id: string, length = 80): GameState {
@@ -129,25 +134,34 @@ export function removeMirror(state: GameState, id: string): GameState {
 export function undo(state: GameState): GameState {
   if (state.replayIndex <= 0) return state
   const replayIndex = state.replayIndex - 1
-  return { ...state, replayIndex, moves: replayIndex }
+  return { ...state, replayIndex, moves: replayIndex, replayCursor: null }
 }
 
 export function redo(state: GameState): GameState {
   if (state.replayIndex >= state.snapshots.length - 1) return state
   const replayIndex = state.replayIndex + 1
-  return { ...state, replayIndex, moves: replayIndex }
+  return { ...state, replayIndex, moves: replayIndex, replayCursor: null }
 }
 
+/**
+ * Replay/step-through: move a separate cursor over history without touching
+ * the edit cursor. Undo/redo still operate on replayIndex and clear the replay
+ * cursor.
+ */
 export function stepBack(state: GameState): GameState {
-  return undo(state)
+  const cursor = state.replayCursor ?? state.replayIndex
+  if (cursor <= 0) return state
+  return { ...state, replayCursor: cursor - 1 }
 }
 
 export function stepForward(state: GameState): GameState {
-  return redo(state)
+  const cursor = state.replayCursor ?? state.replayIndex
+  if (cursor >= state.snapshots.length - 1) return state
+  return { ...state, replayCursor: cursor + 1 }
 }
 
 export function reset(state: GameState): GameState {
-  return { level: state.level, snapshots: [clonePieces(state.snapshots[0])], replayIndex: 0, moves: 0 }
+  return { level: state.level, snapshots: [clonePieces(state.snapshots[0])], replayIndex: 0, moves: 0, replayCursor: null }
 }
 
 export function canUndo(state: GameState): boolean {
@@ -156,6 +170,18 @@ export function canUndo(state: GameState): boolean {
 
 export function canRedo(state: GameState): boolean {
   return state.replayIndex < state.snapshots.length - 1
+}
+
+export function canStepBack(state: GameState): boolean {
+  return (state.replayCursor ?? state.replayIndex) > 0
+}
+
+export function canStepForward(state: GameState): boolean {
+  return (state.replayCursor ?? state.replayIndex) < state.snapshots.length - 1
+}
+
+export function isReplaying(state: GameState): boolean {
+  return state.replayCursor !== null
 }
 
 // ---------- hints ----------

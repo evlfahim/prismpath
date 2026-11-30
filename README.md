@@ -24,8 +24,13 @@ npm run deploy:check  # build + validate dist/ (index.html, asset refs, non-empt
 - **Right-click / Delete** a mirror to remove it
 - **Arrow keys** rotate the selected piece; **Enter/Space** rotates 45°; **Esc** deselects
 - **Ctrl+Z** undo · **Ctrl+Shift+Z** / **Ctrl+Y** redo
-- Toolbar: Undo / Redo / Reset / Hint / Step (replay step-through) / High-contrast toggle
+- Toolbar: Undo / Redo / Reset / Hint / Step (replay step-through) / Exit replay / High-contrast toggle
 - **Copy code** copies a shareable level code (`PP1.…`) to the clipboard
+- **Paste / Load** a level code from the input (or clipboard) to load a custom level
+
+Undo/Redo move the edit cursor and clear any replay view. Step ◀ / Step ▶ move a
+separate replay cursor over history without changing the edit cursor; **Exit replay**
+returns to the latest state.
 
 Keyboard-only play is supported: the canvas is focusable and all actions are
 reachable via Tab + Enter. Reduced-motion and high-contrast preferences are
@@ -40,7 +45,8 @@ src/core/        dependency-free, deterministic engine (no DOM, no rendering)
                  target hit, max-bounce guard
   levels.ts      level schema + validateLevel, 3 handcrafted levels, seeded generator
   game.ts        snapshot-based game state: rotate/place/remove/undo/redo/step/reset,
-                 isWon, getHint (blocker highlight + expected beam direction)
+                 replay cursor (step-through), isWon, getHint (blocker highlight +
+                 expected beam direction)
   scoring.ts     computeScore (win bonus + efficiency + move/path-length bonuses),
                  isBetterScore
   levelcode.ts   PP1. base64url level-code encode/decode with validation
@@ -49,7 +55,7 @@ src/ui/          browser adapter
   controls.ts    pointer/touch/keyboard input → game actions
   storage.ts     localStorage best-score persistence (injectable storage)
 src/main.ts      wires core + UI: toolbar, status line (aria-live), score/best readout,
-                level-code copy, high-contrast toggle
+                level-code copy + paste/load, replay controls, high-contrast toggle
 scripts/check-dist.mjs   static deploy sanity check
 ```
 

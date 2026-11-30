@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createGame, rotatePiece, rotatePieceLive, dragBaseline, commitDrag, placeMirror, removeMirror, undo, redo, stepBack, stepForward, reset, isWon, getHint, currentPieces, canUndo, canRedo } from '../game'
+import { createGame, rotatePiece, rotatePieceLive, dragBaseline, commitDrag, placeMirror, removeMirror, undo, redo, stepBack, stepForward, reset, isWon, getHint, currentPieces, canUndo, canRedo, canStepBack, canStepForward, isReplaying } from '../game'
 import { HANDCRAFTED_LEVELS } from '../levels'
 import { traceBeam } from '../raytrace'
 
@@ -70,13 +70,36 @@ describe('game transitions', () => {
     else expect(hint).not.toBeNull()
   })
 
-  it('stepBack/stepForward mirror undo/redo', () => {
+  it('stepBack/stepForward move a replay cursor without touching the edit cursor', () => {
     let s = createGame(level)
     s = rotatePiece(s, 'm1', 90)
+    s = rotatePiece(s, 'm1', 135)
+    expect(s.replayIndex).toBe(2)
     s = stepBack(s)
-    expect((currentPieces(s).find((p) => p.id === 'm1') as { rotation?: number } | undefined)?.rotation).toBe(45)
-    s = stepForward(s)
+    expect(s.replayIndex).toBe(2)
+    expect(s.replayCursor).toBe(1)
     expect((currentPieces(s).find((p) => p.id === 'm1') as { rotation?: number } | undefined)?.rotation).toBe(90)
+    expect(isReplaying(s)).toBe(true)
+    s = stepForward(s)
+    expect(s.replayCursor).toBe(2)
+    expect((currentPieces(s).find((p) => p.id === 'm1') as { rotation?: number } | undefined)?.rotation).toBe(135)
+    // undo still operates on the edit cursor and clears the replay cursor
+    s = stepBack(s)
+    s = undo(s)
+    expect(s.replayIndex).toBe(1)
+    expect(s.replayCursor).toBeNull()
+    expect((currentPieces(s).find((p) => p.id === 'm1') as { rotation?: number } | undefined)?.rotation).toBe(90)
+  })
+
+  it('step cursor clamps at history bounds', () => {
+    let s = createGame(level)
+    s = rotatePiece(s, 'm1', 90)
+    expect(canStepBack(s)).toBe(true)
+    s = stepBack(s)
+    expect(canStepBack(s)).toBe(false)
+    expect(canStepForward(s)).toBe(true)
+    s = stepForward(s)
+    expect(canStepForward(s)).toBe(false)
   })
 })
 
