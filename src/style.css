@@ -53,3 +53,15 @@ html.high-contrast footer, html.high-contrast .scorebar, html.high-contrast .tag
 }
 
 button:focus-visible, canvas:focus-visible { outline: 3px solid #ffd166; outline-offset: 3px; }
+
+.picker { display:flex; align-items:center; justify-content:center; gap:10px; margin:0.5rem 0; flex-wrap:wrap; }
+.picker label { font-size:0.85rem; color:#9aa0b4; }
+.picker select { background:#1e2230; color:#e8eaf0; border:1px solid #2a2e3d; border-radius:8px; padding:6px 10px; font:inherit; }
+.picker select:focus-visible { outline:2px solid #ffd166; outline-offset:2px; }
+.difficulty { font-size:0.75rem; text-transform:uppercase; letter-spacing:.08em; padding:2px 8px; border-radius:999px; border:1px solid #2a2e3d; color:#9aa0b4; }
+.difficulty[data-difficulty="easy"] { color:#7ee787; border-color:#2a4a2e; }
+.difficulty[data-difficulty="medium"] { color:#ffd166; border-color:#4a3d1e; }
+.difficulty[data-difficulty="hard"] { color:#ff9d5c; border-color:#4a2e1e; }
+.difficulty[data-difficulty="expert"] { color:#ff6b6b; border-color:#4a1e1e; }
+html.high-contrast .picker select { background:#000; color:#fff; border-color:#fff; }
+html.high-contrast .difficulty { color:#fff; border-color:#fff; }

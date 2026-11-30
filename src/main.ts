@@ -1,5 +1,6 @@
 import './style.css'
-import { HANDCRAFTED_LEVELS } from './core/levels'
+import { HANDCRAFTED_LEVELS, generateLevel } from './core/levels'
+import type { Difficulty, Level } from './core/types'
 import { traceBeam } from './core/raytrace'
 import type { Mirror, Prism, Vec } from './core/types'
 import {
@@ -20,6 +21,11 @@ if (app) {
       <h1>PrismPath</h1>
       <p class="tagline">Bend light through prisms and mirrors.</p>
     </header>
+    <section class="picker" aria-label="Level picker">
+      <label for="level-picker">Level</label>
+      <select id="level-picker"></select>
+      <span id="level-difficulty" class="difficulty" aria-hidden="true"></span>
+    </section>
     <main class="stage">
       <canvas id="board" tabindex="0" role="application" aria-label="PrismPath board. Use arrow keys to rotate the selected prism or mirror. Click empty board to place a mirror. Right-click a mirror to remove it."></canvas>
     </main>
@@ -44,8 +50,53 @@ if (app) {
 
 const canvas = document.querySelector<HTMLCanvasElement>('#board')
 const status = document.querySelector<HTMLSpanElement>('#status')
-const level = HANDCRAFTED_LEVELS[0]
+const GENERATED_SEED = 7
+const GENERATED_DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'expert']
+const PICKER_LEVELS: Level[] = [
+  ...HANDCRAFTED_LEVELS,
+  ...GENERATED_DIFFICULTIES.map((d) => generateLevel(GENERATED_SEED, d)),
+]
+let level: Level = HANDCRAFTED_LEVELS[1] // 'refraction' — unwon on load
 let game: GameState = createGame(level)
+
+function loadLevel(next: Level) {
+  level = next
+  game = createGame(level)
+  selectedId = null
+  hintId = null
+  mirrorCounter = 0
+  const picker = document.querySelector<HTMLSelectElement>('#level-picker')
+  if (picker) picker.value = level.id
+  const diff = document.querySelector<HTMLSpanElement>('#level-difficulty')
+  if (diff) { diff.textContent = level.difficulty; diff.dataset.difficulty = level.difficulty }
+  resize()
+}
+
+function initPicker() {
+  const picker = document.querySelector<HTMLSelectElement>('#level-picker')
+  if (!picker) return
+  picker.innerHTML = ''
+  const hand = document.createElement('optgroup')
+  hand.label = 'Handcrafted'
+  for (const l of HANDCRAFTED_LEVELS) {
+    const opt = document.createElement('option')
+    opt.value = l.id; opt.textContent = `${l.name} (${l.difficulty})`
+    hand.appendChild(opt)
+  }
+  const gen = document.createElement('optgroup')
+  gen.label = `Generated (seed ${GENERATED_SEED})`
+  for (const l of PICKER_LEVELS.slice(HANDCRAFTED_LEVELS.length)) {
+    const opt = document.createElement('option')
+    opt.value = l.id; opt.textContent = `${l.name} (${l.difficulty})`
+    gen.appendChild(opt)
+  }
+  picker.appendChild(hand); picker.appendChild(gen)
+  picker.addEventListener('change', () => {
+    const next = PICKER_LEVELS.find((l) => l.id === picker.value)
+    if (next) loadLevel(next)
+  })
+  picker.value = level.id
+}
 let selectedId: string | null = null
 let mirrorCounter = 0
 let hintId: string | null = null
@@ -163,7 +214,8 @@ void (canvas ? attachControls({
   getSelectedId: () => selectedId,
 }) : null)
 
-resize()
+initPicker()
+loadLevel(level)
 window.addEventListener('resize', resize)
 
 const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
