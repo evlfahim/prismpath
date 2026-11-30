@@ -30,7 +30,7 @@ Core engine in src/core as a dependency-free ESM module exposing createGame/step
 - [x] 1. Scaffold Vite + TypeScript + Vitest app and add npm scripts for dev, test, build
 - [x] 2. Define core types: emitter, prism, mirror, target, level, beam segment, and game state
 - [x] 3. Implement pure ray tracer: direction, reflection, refraction, absorption, target hit, and max-bounce guard
-- [ ] 4. Add level schema and 3 handcrafted levels plus a seeded generator with difficulty metadata
+- [x] 4. Add level schema and 3 handcrafted levels plus a seeded generator with difficulty metadata
 - [ ] 5. Build Canvas renderer for board, prisms, targets, and glowing beam path
 - [ ] 6. Add pointer/touch/keyboard controls for rotating prisms and placing/removing mirrors
 - [ ] 7. Implement undo, reset, hint, and replay/step-through state transitions

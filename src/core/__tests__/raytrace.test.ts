@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { traceBeam, prismVertices } from '../raytrace'
+import { traceBeam } from '../raytrace'
 import type { Level, Piece } from '../types'
 
 const baseLevel: Level = {
